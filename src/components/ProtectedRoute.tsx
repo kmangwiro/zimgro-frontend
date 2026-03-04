@@ -14,6 +14,7 @@ const ProtectedRoute = ({
   const { authenticated, hasAnyRole, loading } = useAuth();
 
   if (loading) {
+
     return <div>Loading...</div>;
   }
 
