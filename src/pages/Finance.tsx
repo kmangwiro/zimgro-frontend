@@ -21,12 +21,10 @@ const Finance: React.FC = () => {
     useEffect(() => {
         const fetchFinance = async () => {
             try {
-                // 1️⃣ Fetch student transactions
-                const transactionsRes = await api.get("/finance/me");
+                const transactionsRes = await api.get("/finances/me");
                 setPayments(transactionsRes.data);
 
-                // 2️⃣ Fetch student balance
-                const balanceRes = await api.get("/finance/me/balance");
+                const balanceRes = await api.get("/finances/me/balance");
                 setBalance(balanceRes.data);
             } catch (err: any) {
                 console.error("Error fetching finance data:", err);

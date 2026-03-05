@@ -1,197 +1,68 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api/api";
+import keycloak from "../keycloak";
 
-interface TimeTable {
+interface TimeTableItem {
     id: number;
-    date: string;
+    title: string;
     startTime: string;
     endTime: string;
-    venue: string;
     type: string;
-    level: {
-        id: number;
-        name: string;
-    };
+    levelName?: string;
 }
 
-const Timetable: React.FC = () => {
-    const [timetable, setTimetable] = useState<TimeTable[]>([]);
-    const [showForm, setShowForm] = useState(false);
-
-    const [formData, setFormData] = useState({
-        date: "",
-        startTime: "",
-        endTime: "",
-        venue: "",
-        type: "CLASS",
-        levelId: ""
-    });
-
-    const role = localStorage.getItem("role");
-
-    const fetchData = async () => {
-        try {
-            const endpoint =
-                role === "STUDENT"
-                    ? "/timetable/my"
-                    : "/timetable";
-
-            const res = await api.get<TimeTable[]>(endpoint);
-            setTimetable(res.data);
-        } catch (error) {
-            console.error("Error fetching timetable:", error);
-        }
-    };
+const TimeTable: React.FC = () => {
+    const [timetable, setTimetable] = useState<TimeTableItem[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        fetchData();
+        const fetchTimetable = async () => {
+            try {
+                if (!keycloak.tokenParsed) return;
+
+                const keycloakUserId = keycloak.tokenParsed.sub;
+                console.log("Keycloak SUB:", keycloakUserId);
+
+                const res = await api.get(
+                    `/timetable/me?keycloakUserId=${keycloakUserId}`
+                );
+
+                console.log("API response:", res.data);
+
+                setTimetable(res.data);
+            } catch (err: any) {
+                console.error("Error fetching timetable:", err);
+                setError("Failed to load timetable.");
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchTimetable();
     }, []);
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        try {
-            await api.post("/timetable", {
-                date: formData.date,
-                startTime: formData.startTime,
-                endTime: formData.endTime,
-                venue: formData.venue,
-                type: formData.type,
-                active: true,
-                level: {
-                    id: Number(formData.levelId)
-                }
-            });
-
-            setShowForm(false);
-            fetchData();
-        } catch (error) {
-            console.error("Error creating timetable:", error);
-        }
-    };
+    if (loading) return <p>Loading timetable...</p>;
+    if (error) return <p className="text-red-600">{error}</p>;
+    if (timetable.length === 0) return <p>No classes scheduled yet.</p>;
 
     return (
-        <div className="flex flex-col space-y-6">
-            <h1 className="text-3xl font-bold text-gray-800">
-                {role === "STUDENT" ? "My Timetable" : "Manage Timetable"}
-            </h1>
-
-            {/* STAFF ONLY ADD BUTTON */}
-            {role !== "STUDENT" && (
-                <button
-                    onClick={() => setShowForm(!showForm)}
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg w-fit"
-                >
-                    {showForm ? "Cancel" : "Add Timetable"}
-                </button>
-            )}
-
-            {/* FORM */}
-            {showForm && (
-                <form
-                    onSubmit={handleSubmit}
-                    className="bg-white shadow p-6 rounded-xl space-y-4"
-                >
-                    <input
-                        type="date"
-                        required
-                        className="border p-2 rounded w-full"
-                        onChange={(e) =>
-                            setFormData({ ...formData, date: e.target.value })
-                        }
-                    />
-
-                    <input
-                        type="time"
-                        required
-                        className="border p-2 rounded w-full"
-                        onChange={(e) =>
-                            setFormData({
-                                ...formData,
-                                startTime: e.target.value + ":00"
-                            })
-                        }
-                    />
-
-                    <input
-                        type="time"
-                        required
-                        className="border p-2 rounded w-full"
-                        onChange={(e) =>
-                            setFormData({
-                                ...formData,
-                                endTime: e.target.value + ":00"
-                            })
-                        }
-                    />
-
-                    <input
-                        type="text"
-                        placeholder="Venue"
-                        required
-                        className="border p-2 rounded w-full"
-                        onChange={(e) =>
-                            setFormData({
-                                ...formData,
-                                venue: e.target.value
-                            })
-                        }
-                    />
-
-                    <input
-                        type="text"
-                        placeholder="Level ID (e.g. 1)"
-                        required
-                        className="border p-2 rounded w-full"
-                        onChange={(e) =>
-                            setFormData({
-                                ...formData,
-                                levelId: e.target.value
-                            })
-                        }
-                    />
-
-                    <button
-                        type="submit"
-                        className="bg-green-600 text-white px-4 py-2 rounded-lg"
-                    >
-                        Save
-                    </button>
-                </form>
-            )}
-
-            {/* TABLE */}
-            <div className="overflow-x-auto">
-                <table className="min-w-full bg-white shadow rounded-xl overflow-hidden">
-                    <thead className="bg-gray-100">
-                        <tr>
-                            <th className="px-6 py-3 text-left">Date</th>
-                            <th className="px-6 py-3 text-left">Start</th>
-                            <th className="px-6 py-3 text-left">End</th>
-                            <th className="px-6 py-3 text-left">Level</th>
-                            <th className="px-6 py-3 text-left">Venue</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {timetable.map((item) => (
-                            <tr
-                                key={item.id}
-                                className="border-t hover:bg-gray-50"
-                            >
-                                <td className="px-6 py-3">{item.date}</td>
-                                <td className="px-6 py-3">{item.startTime}</td>
-                                <td className="px-6 py-3">{item.endTime}</td>
-                                <td className="px-6 py-3">
-                                    {item.level?.name}
-                                </td>
-                                <td className="px-6 py-3">{item.venue}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+        <div className="flex flex-col space-y-4">
+            <h1 className="text-2xl font-bold">My Timetable</h1>
+            <div className="bg-white shadow rounded-xl p-6">
+                {timetable.map((tt) => (
+                    <div key={tt.id} className="mb-3 border-b pb-2">
+                        <p className="font-semibold">{tt.title}</p>
+                        <p className="text-sm text-gray-600">
+                            {new Date(tt.startTime).toLocaleDateString()} |{" "}
+                            {new Date(tt.startTime).toLocaleTimeString()} -{" "}
+                            {new Date(tt.endTime).toLocaleTimeString()}
+                        </p>
+                        <p className="text-sm text-gray-500">Type: {tt.type}</p>
+                    </div>
+                ))}
             </div>
         </div>
     );
 };
 
-export default Timetable;
+export default TimeTable;
